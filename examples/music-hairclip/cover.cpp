@@ -3,6 +3,7 @@
 #include <LittleFS.h>
 
 #include "JpegInfo.h"
+#include "fonts.h"
 #include "rom/tjpgd.h"  // JPEG decoder built into the ESP32-S3's ROM
 
 static const char *COVER_PATH = "/cover.jpg";
@@ -79,7 +80,8 @@ static void drawPlaceholder(TFT_eSPI &tft)
     tft.fillScreen(TFT_BLACK);
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
     tft.setTextDatum(MC_DATUM);
-    tft.drawString("music-hairclip", tft.width() / 2, tft.height() / 2, 4);
+    useTitleFont(tft);
+    tft.drawString("music-hairclip", tft.width() / 2, tft.height() / 2);
 }
 
 void coverDrawSaved(TFT_eSPI &tft)

@@ -48,4 +48,6 @@ pio test -e music-hairclip
 
 ## Credits
 
+The on-screen handwriting font is converted from [Nanum Pen Script](https://fonts.google.com/specimen/Nanum+Pen+Script) by NHN Corporation, under the [SIL Open Font License](fonts/OFL-NanumPenScript.txt). To regenerate it at other sizes, see [tools/make_vlw_font.py](tools/make_vlw_font.py).
+
 Based on LilyGO's [T-Display-S3](https://github.com/Xinyuan-LilyGO/T-Display-S3) repository (MIT license). Their original documentation is kept in [README_LILYGO.md](README_LILYGO.md) ([中文](README_CN.md)).

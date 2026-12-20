@@ -1,0 +1,9 @@
+#pragma once
+
+#include "TFT_eSPI.h"
+
+// The clip's handwritten font, converted from Nanum Pen Script by
+// tools/make_vlw_font.py (anti-aliased, printable ASCII only).
+// Each call makes that size the one used by the next drawString().
+void useTitleFont(TFT_eSPI &tft);  // 40 px, for headings and the countdown
+void useBodyFont(TFT_eSPI &tft);   // 26 px, for everything else
