@@ -24,7 +24,7 @@ The clip remembers its brightness while it's off. The top button can't turn the 
 
 ## Album cover sync
 
-The screen shows the album cover of the song you're playing in Spotify. Tap the top button and the clip turns Wi-Fi on for 30 seconds; run an iPhone Shortcut in that time and it sends the cover over. Setup, including the Shortcut, is in [docs/iphone-shortcut.md](docs/iphone-shortcut.md).
+The screen shows the album cover of the song you're playing in Spotify. Tap the top button and the clip turns Wi-Fi on for 30 seconds; share the song from Spotify to an iPhone Shortcut in that time and it sends the cover over. No Spotify login or developer account is needed. Setup, including the Shortcut, is in [docs/iphone-shortcut.md](docs/iphone-shortcut.md).
 
 The cover is saved, so it's still there after turning the clip off and on.
 

@@ -1,6 +1,6 @@
 # Sending the album cover from your iPhone
 
-How it works: **tap the clip's top button**, and it turns Wi-Fi on for 30 seconds. **Run the Shortcut** on your iPhone in that time. The Shortcut finds the album art for the song Spotify is playing, shrinks it to a small JPEG and sends it to the clip. The clip shows it, saves it, and switches Wi-Fi straight back off.
+How it works: **tap the clip's top button**, and it turns Wi-Fi on for 30 seconds. In that time, **share the song from Spotify** to a Shortcut on your iPhone. The Shortcut looks up the song's album cover, shrinks it to a small JPEG and sends it to the clip. The clip shows it, saves it, and switches Wi-Fi straight back off.
 
 Wi-Fi is only on during those 30 seconds (less if the cover arrives sooner), because it's the biggest battery drain on the board.
 
@@ -32,82 +32,39 @@ For the hotspot:
 
 ## 2. Build the Shortcut
 
-There are two ways to find out which song is playing. Spotify doesn't give Shortcuts a "current song" action (that only exists for Apple Music), so:
+**Where:** in the **Shortcuts** app on your iPhone. It comes with iOS (white squares on a blue-and-pink icon); if you've deleted it, it's free in the App Store. You can also build it in the Shortcuts app on your Mac, and it syncs to your iPhone through iCloud.
 
-- **Option A, automatic:** asks Spotify's Web API what you're playing. One-time developer setup (about 10 minutes), then it's a single tap or Back Tap.
-- **Option B, no setup:** you share the song from Spotify to the Shortcut. A few more taps each time.
+**How it finds the cover:** you share the song from Spotify to the Shortcut. The Shortcut gives the song link to Spotify's public [oEmbed](https://oembed.com/) address (`https://open.spotify.com/oembed`), which replies with a link to the 300 × 300 album cover. No Spotify login or developer account is needed. (Shortcuts has no "what's playing in Spotify" action; that only exists for Apple Music.)
 
-### Option A: Spotify Web API (automatic)
+In the Shortcuts app, tap **+** to make a new Shortcut and name it, for example **Send to clip**.
 
-**One-time setup**
+**Set it up to appear when you share from Spotify:** tap the ⓘ (Shortcut details) button and turn on **Show in Share Sheet**. Then, at the top of the Shortcut, set what it receives to **URLs** and **Text** (untick the other types).
 
-1. Go to the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), log in and **Create app**.
-   - Redirect URI: `http://127.0.0.1:8888/callback`
-   - API: **Web API**
-   - Note the **Client ID** and **Client secret**.
-   - Spotify has been tightening its rules for new developer apps. If it won't let you create one, use Option B.
-2. Open this in a browser, with your Client ID in place of `CLIENT_ID`, and approve:
+**Add these actions in order** (use the search bar at the bottom to find each one):
 
-   ```
-   https://accounts.spotify.com/authorize?client_id=CLIENT_ID&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&scope=user-read-currently-playing
-   ```
-
-   The browser then fails to load a page. That's expected. Copy the part of the address after `code=`.
-3. Swap that code for a long-lived **refresh token** (on your Mac, in Terminal):
-
-   ```bash
-   curl -s -X POST https://accounts.spotify.com/api/token -u "CLIENT_ID:CLIENT_SECRET" -d grant_type=authorization_code -d code=THE_CODE -d redirect_uri=http://127.0.0.1:8888/callback
-   ```
-
-   Copy the `refresh_token` value from the reply. Treat it like a password: anyone with it and your app's secret can see what you're playing.
-
-**The Shortcut** (in the Shortcuts app, **+**, then add these actions in order):
-
-1. **Text**: `CLIENT_ID:CLIENT_SECRET`, then **Base64 Encode** it.
-2. **Get Contents of URL**: `https://accounts.spotify.com/api/token`
+1. **Get URLs from Input**, with Shortcut Input. This pulls the song link out of whatever Spotify shares.
+2. **Text**: type `https://open.spotify.com/oembed?url=`, then insert the **URLs** variable straight after the `=` (tap the variable bar above the keyboard).
+3. **Get Contents of URL**, with that Text. This asks Spotify about the song.
+4. **Get Dictionary Value**: Get **Value** for **`thumbnail_url`** in Contents of URL. That's the cover's link.
+5. **Get Contents of URL**, with the Dictionary Value. This downloads the cover.
+6. **Resize Image**: Contents of URL to width **170** and height **170**.
+7. **Convert Image**: Resized Image to **JPEG**. Tap the arrow to show more options: Quality about **70%**, **Preserve Metadata** off.
+8. **Get Contents of URL**: `http://hairclip.local/cover`. Tap the arrow to show more options:
    - Method **POST**
-   - Header `Authorization` = `Basic ` followed by the Base64 Encoded result
-   - Request Body **Form**: `grant_type` = `refresh_token`, `refresh_token` = your refresh token
-3. **Get Dictionary Value** `access_token` from Contents of URL.
-4. **Get Contents of URL**: `https://api.spotify.com/v1/me/player/currently-playing`
-   - Header `Authorization` = `Bearer ` followed by the Dictionary Value
-5. **Get Dictionary Value** `item.album.images` from Contents of URL.
-6. **Get Item from List**: Item at Index **2**. Spotify lists the sizes largest first (640, 300, 64 pixels), and 300 is plenty to shrink to 170.
-7. **Get Dictionary Value** `url` from Item from List.
-8. Continue with **Send it to the clip** below, starting from this URL.
+   - Request Body **Form**
+   - **Add new field**, choose **File**, name it `cover`, and pick **Converted Image** as its value.
+9. **Show Result**, with Contents of URL. Shows `Cover updated`, or what went wrong.
 
-If nothing is playing, step 4 returns nothing and step 5 fails. That's harmless.
-
-### Option B: share from Spotify (no setup)
-
-1. In the Shortcut's settings (ⓘ), turn on **Show in Share Sheet** and set it to receive **URLs**.
-2. **Get Contents of URL**: `https://open.spotify.com/oembed?url=` followed by **Shortcut Input**.
-3. **Get Dictionary Value** `thumbnail_url` from Contents of URL.
-4. Continue with **Send it to the clip** below, starting from this URL.
-
-To use it, in Spotify tap **⋯ > Share > More** and pick the Shortcut.
-
-### Send it to the clip (both options)
-
-1. **Get Contents of URL**: the image URL from above. This downloads the cover.
-2. **Resize Image**: width **170**, height **170**.
-3. **Convert Image** to **JPEG**, quality about **70%**, **Preserve Metadata** off.
-4. **Get Contents of URL**: `http://hairclip.local/cover`
-   - Method **POST**
-   - Request Body **Form**, add a **File** field named `cover` = Converted Image
-5. **Show Result**: Contents of URL. Shows `Cover updated`, or what went wrong.
+Exact labels can differ slightly between iOS versions, but every action above is built into Shortcuts.
 
 The first time it runs, iOS asks to let Shortcuts **find devices on your local network**. Tap **Allow**.
 
-## 3. Make it quick to run
+## 3. Use it
 
-Any of these works:
+1. **Tap the clip's top button.** It says "Run your Shortcut" and counts down from 30.
+2. **In Spotify**, on the song that's playing, tap **⋯** (or the share icon) > **Share** > **More** (or **⋯**) and pick **Send to clip**.
 
-- **Back Tap:** Settings > Accessibility > Touch > Back Tap > Double Tap > your Shortcut.
-- The **Action button** (iPhone 15 Pro and later).
-- A Shortcuts widget on the Lock Screen or Home Screen.
-
-So the routine is: **tap the clip's top button, then double-tap the back of your phone.**
+The first time, you may need to scroll the share sheet's app list or tap **Edit Actions** to add the Shortcut to your favourites, so it's one tap from then on.
 
 ## If it doesn't work
 
