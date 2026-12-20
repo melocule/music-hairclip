@@ -33,6 +33,9 @@
 static const uint32_t POWER_HOLD_MS = 2000;
 static const uint32_t BRIGHTNESS_SWEEP_MS = 3000;  // 0% to 100%
 static const uint8_t BRIGHTNESS_MAX = 16;          // the backlight chip's top level
+// Brightness the first time, and after turning off at 0%. Level 2 of 16 is
+// 12.5%, the closest the backlight chip gets to 10%.
+static const uint8_t BRIGHTNESS_DEFAULT = 2;
 
 // Brightness is saved to flash at power-off, because RST (the only way to turn
 // back on) wipes all other memory. Saved once per power-off, not on every
@@ -153,10 +156,10 @@ static void initDisplay()
 
     pinMode(PIN_LCD_BL, OUTPUT);
     // Come back at the saved brightness. If it was turned off at 0%, come
-    // back at full so you can see it's on.
-    shownBrightness = settings.getUChar("brightness", BRIGHTNESS_MAX);
+    // back at the default so you can see it's on.
+    shownBrightness = settings.getUChar("brightness", BRIGHTNESS_DEFAULT);
     if (shownBrightness == 0 || shownBrightness > BRIGHTNESS_MAX) {
-        shownBrightness = BRIGHTNESS_MAX;
+        shownBrightness = BRIGHTNESS_DEFAULT;
     }
     setBrightness(shownBrightness);
 }
