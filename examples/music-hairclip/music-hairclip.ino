@@ -137,6 +137,9 @@ static void initDisplay()
 
 void setup()
 {
+    // Run the processor at 80 MHz instead of the default 240 MHz to save
+    // battery. That's plenty for drawing to the screen, and Wi-Fi still works.
+    setCpuFrequencyMhz(80);
     Serial.begin(115200);
 
     // Undo the sleep-time settings from powerOff() so the pins work normally.
