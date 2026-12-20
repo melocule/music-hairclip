@@ -9,7 +9,7 @@ Wi-Fi is only on during those 30 seconds (less if the cover arrives sooner), bec
 | | |
 | --- | --- |
 | Address | `http://hairclip.local/cover` (or the IP address shown on the clip's screen) |
-| Method | `POST`, as a form: one **file** field with the cover (any name), plus optional **text** fields `title` and `artist` |
+| Method | `POST`, as a form: one **file** field with the cover (any name), plus optional **text** fields `title` and `artist`, and an optional **file** field `page` (the Spotify song page, for the artist) |
 | Format | Baseline JPEG (what iOS's **Convert Image** makes; *progressive* JPEGs are refused) |
 | Size | **170 × 170 pixels**, the full height of the 320 × 170 screen. Smaller works too; larger is refused. |
 | Title, artist | Up to 200 bytes each, UTF-8. Without them, the cover is shown on its own in the middle. |
@@ -35,7 +35,7 @@ For the hotspot:
 
 **Where:** in the **Shortcuts** app on your iPhone. It comes with iOS (white squares on a blue-and-pink icon); if you've deleted it, it's free in the App Store. You can also build it in the Shortcuts app on your Mac, and it syncs to your iPhone through iCloud.
 
-**How it finds the song:** you share the song from Spotify to the Shortcut. The Shortcut gives the song link to Spotify's public [oEmbed](https://oembed.com/) address (`https://open.spotify.com/oembed`), which replies with the song's **title** and a link to the 300 × 300 album cover. oEmbed doesn't include the artist, so the Shortcut also opens the song's web page and picks the artist out of a tag in it (`music:musician_description`, the same in every language). No Spotify login or developer account is needed. (Shortcuts has no "what's playing in Spotify" action; that only exists for Apple Music.)
+**How it finds the song:** you share the song from Spotify to the Shortcut. The Shortcut gives the song link to Spotify's public [oEmbed](https://oembed.com/) address (`https://open.spotify.com/oembed`), which replies with the song's **title** and a link to the 300 × 300 album cover. oEmbed doesn't include the artist, so the Shortcut also downloads the song's web page and sends it along; the clip picks the artist out of a hidden tag in it (`music:musician_description`, the same in every language). Searching the page inside Shortcuts doesn't work reliably, because Shortcuts may turn a downloaded page into readable text, which drops the hidden tags; a File field sends the page exactly as downloaded. No Spotify login or developer account is needed. (Shortcuts has no "what's playing in Spotify" action; that only exists for Apple Music.)
 
 In the Shortcuts app, tap **+** to make a new Shortcut and name it, for example **Send to clip**.
 
@@ -61,23 +61,21 @@ Each action's result can be picked in later actions by tapping its blue field. W
 9. **Convert Image**: Resized Image to **JPEG**. Tap the arrow to show more options: Quality about **70%**, **Preserve Metadata** off.
 10. **Set Variable**: name it `Cover`, with Converted Image.
 
-*Get the artist:*
+*Get the song page (the clip finds the artist in it):*
 
 11. **Get Contents of URL**, with **URLs** (from step 1). This downloads the song's web page.
-12. **Match Text**: Match `(?<=musician_description" content=")[^"]*` in Contents of URL. This finds each artist's name. Copy the pattern exactly, quote marks included.
-13. **Combine Text**: Matches with **Custom** separator `, ` (comma and space). A song with several artists becomes "Artist A, Artist B".
-14. **Set Variable**: name it `Artist`, with Combined Text.
+12. **Set Variable**: name it `Page`, with Contents of URL.
 
 *Send it:*
 
-15. **Wait** 10 seconds. If your Shortcut turns the hotspot on itself, this gives the clip time to join it. The steps above already ran during part of that time.
-16. **Get Contents of URL**: `http://172.20.10.5/cover`, using the address shown in brackets on the clip's countdown screen. Tap **Show More**:
+13. **Wait** 10 seconds. If your Shortcut turns the hotspot on itself, this gives the clip time to join it. The steps above already ran during part of that time.
+14. **Get Contents of URL**: `http://172.20.10.5/cover`, using the address shown in brackets on the clip's countdown screen. Tap **Show More**:
     - Method **POST**
     - Request Body **Form**
     - **Add new field**, choose type **File** (not Text), name it `cover`, and pick the **Cover** variable as its value. If you change the type later, pick Cover again: changing the type can clear it.
     - **Add new field**, type **Text**, name it `title`, value the **Title** variable.
-    - **Add new field**, type **Text**, name it `artist`, value the **Artist** variable.
-17. **Show Result**, with Contents of URL. Shows `Cover updated`, or what went wrong.
+    - **Add new field**, type **File**, name it `page`, value the **Page** variable.
+15. **Show Result**, with Contents of URL. Shows `Cover updated` with the title, artist and fields the clip received, or what went wrong.
 
 Exact labels can differ slightly between iOS versions, but every action above is built into Shortcuts.
 
@@ -99,7 +97,7 @@ The first time, you may need to scroll the share sheet's app list or tap **Edit 
 | Shortcut times out | Use the IP address shown on the clip's screen, not `hairclip.local`. Over an iPhone hotspot the name often can't be looked up. |
 | Clip's top line says "No file" | The upload step must use Request Body **Form** with a field of type **File**. Text fields, and Request Body File, don't work. |
 | Cover shows in the middle with no text | The `title` and `artist` fields didn't arrive. Check their names (lowercase) and that they're type Text. |
-| Artist is blank | Check the Match Text pattern was copied exactly, and that step 11 uses **URLs** from step 1. |
+| Artist is blank | Show Result says how big the page was. 0 bytes: check the `page` field is type **File** with the **Page** variable, and step 11 uses **URLs** from step 1. |
 | Letters show as empty boxes | The clip's font has English letters only. Accents are swapped for plain letters (é → e), but other alphabets (Korean, Japanese…) can't be drawn. |
 | "Too big" | Check the Resize Image step is 170 × 170. |
 | "Progressive JPEG isn't supported" | Make sure the image goes through **Convert Image** to JPEG. |

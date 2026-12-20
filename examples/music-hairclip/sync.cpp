@@ -5,6 +5,7 @@
 #include <WiFi.h>
 #include <WiFiMulti.h>
 
+#include "SongPage.h"
 #include "SyncWindow.h"
 #include "cover.h"
 #include "fonts.h"
@@ -45,6 +46,15 @@ static void setEvent(const String &event)
 static uint8_t *uploadBuf = nullptr;
 static size_t uploadLen = 0;
 static bool uploadTooBig = false;
+
+// The Spotify song page, sent as a file field named "page", so the clip can
+// find the artist in it (Shortcuts can't reliably search a page's hidden
+// tags itself). Optional; kept apart from the cover.
+static const size_t PAGE_MAX_BYTES = 1024 * 1024;  // a song page is ~320 KB
+static uint8_t *pageBuf = nullptr;
+static size_t pageLen = 0;
+static bool pageTooBig = false;
+static bool receivingPage = false;  // which file the current chunks belong to
 static bool coverReceived = false;
 static TFT_eSPI *screen = nullptr;
 
@@ -119,6 +129,8 @@ static void stopWifi()
     WiFi.mode(WIFI_OFF);
     free(uploadBuf);
     uploadBuf = nullptr;
+    free(pageBuf);
+    pageBuf = nullptr;
 }
 
 // ---- Web server handlers ---------------------------------------------------
@@ -127,6 +139,15 @@ static void handleUploadChunk()
 {
     HTTPUpload &up = server.upload();
     if (up.status == UPLOAD_FILE_START) {
+        receivingPage = up.name == "page";
+        if (receivingPage) {
+            pageLen = 0;
+            pageTooBig = false;
+            if (!pageBuf) {
+                pageBuf = (uint8_t *)ps_malloc(PAGE_MAX_BYTES);
+            }
+            return;
+        }
         setEvent("Receiving cover via " + server.hostHeader());
         uploadLen = 0;
         uploadTooBig = false;
@@ -134,17 +155,26 @@ static void handleUploadChunk()
             uploadBuf = (uint8_t *)ps_malloc(COVER_MAX_BYTES);
         }
     } else if (up.status == UPLOAD_FILE_WRITE) {
-        if (!uploadBuf || uploadLen + up.currentSize > COVER_MAX_BYTES) {
-            uploadTooBig = true;
+        uint8_t *buf = receivingPage ? pageBuf : uploadBuf;
+        size_t &len = receivingPage ? pageLen : uploadLen;
+        bool &tooBig = receivingPage ? pageTooBig : uploadTooBig;
+        size_t max = receivingPage ? PAGE_MAX_BYTES : COVER_MAX_BYTES;
+        if (!buf || len + up.currentSize > max) {
+            tooBig = true;
             return;
         }
-        memcpy(uploadBuf + uploadLen, up.buf, up.currentSize);
-        uploadLen += up.currentSize;
+        memcpy(buf + len, up.buf, up.currentSize);
+        len += up.currentSize;
     }
 }
 
 static void handleUploadDone()
 {
+    // This request's page, if any; reset so the next request starts clean.
+    size_t gotPage = pageTooBig ? 0 : pageLen;
+    bool gotPageTooBig = pageTooBig;
+    pageLen = 0;
+    pageTooBig = false;
     Serial.printf("Upload: %u bytes%s\n", (unsigned)uploadLen, uploadTooBig ? " (too big)" : "");
     if (uploadTooBig) {
         server.send(413, "text/plain", "Too big. Resize the image to 170x170.");
@@ -165,6 +195,9 @@ static void handleUploadDone()
     }
     // Optional text fields sent alongside the cover (Shortcuts send UTF-8).
     String title = server.arg("title"), artist = server.arg("artist");
+    if (artist.length() == 0 && gotPage > 0) {
+        artist = findArtists((const char *)pageBuf, gotPage).c_str();
+    }
     Serial.printf("Upload: title \"%s\", artist \"%s\"\n", title.c_str(), artist.c_str());
     const char *err = coverShowAndSave(*screen, uploadBuf, uploadLen, title, artist);
     if (err) {
@@ -172,8 +205,14 @@ static void handleUploadDone()
         server.send(400, "text/plain", err);
         return;
     }
-    Serial.println("Upload: cover updated");
-    server.send(200, "text/plain", "Cover updated");
+    // Say which fields arrived, so the Shortcut's Show Result can tell a
+    // missing or empty title/artist field apart from one with a wrong name.
+    String reply = "Cover updated. Title: \"" + title + "\", artist: \"" + artist + "\". Page: " + String(gotPage) + " bytes" + (gotPageTooBig ? " (too big)" : "") + ". Fields received:";
+    for (int i = 0; i < server.args(); i++) {
+        reply += " " + server.argName(i) + " (" + String(server.arg(i).length()) + " chars)";
+    }
+    Serial.println("Upload: " + reply);
+    server.send(200, "text/plain", reply);
     coverReceived = true;  // syncLoop() turns Wi-Fi off after this reply
 }
 
