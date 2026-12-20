@@ -12,6 +12,7 @@
 #include "TFT_eSPI.h" /* Please use the TFT library provided in the library. */
 #include "driver/rtc_io.h"
 #include "HoldDetector.h"
+#include "OneButton.h" /* https://github.com/mathertel/OneButton */
 #include "pin_config.h"
 
 // The product has two screen variants; this init sequence supports both.
@@ -21,7 +22,9 @@ static const uint32_t POWER_HOLD_MS = 2000;
 static const uint64_t BUTTON_WAKE_MASK = (1ULL << PIN_BUTTON_1) | (1ULL << PIN_BUTTON_2);
 
 TFT_eSPI tft = TFT_eSPI();
-HoldDetector powerButton(POWER_HOLD_MS);
+// OneButton watches each button while the clip is on and reports a long press.
+OneButton button1(PIN_BUTTON_1, true);
+OneButton button2(PIN_BUTTON_2, true);
 
 #if defined(LCD_MODULE_CMD_1)
 typedef struct {
@@ -154,15 +157,22 @@ void setup()
     Serial.println("Powered on");
     initDisplay();
 
-    // The button that turned us on is probably still held; don't let that
-    // same press turn us straight back off.
-    powerButton.waitForRelease();
+    // The button that turned us on is probably still held. Wait for it to be
+    // released before OneButton starts watching, or it would count this same
+    // press as a new long press and turn us straight back off.
+    while (anyButtonPressed()) {
+        delay(10);
+    }
+
+    button1.setPressTicks(POWER_HOLD_MS);
+    button2.setPressTicks(POWER_HOLD_MS);
+    button1.attachLongPressStart(powerOff);
+    button2.attachLongPressStart(powerOff);
 }
 
 void loop()
 {
-    if (powerButton.update(anyButtonPressed(), millis())) {
-        powerOff();
-    }
+    button1.tick();
+    button2.tick();
     delay(10);
 }

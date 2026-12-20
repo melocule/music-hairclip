@@ -47,18 +47,6 @@ void test_fires_once_per_hold() {
     TEST_ASSERT_TRUE(d.update(true, 11200));  // a new hold works again
 }
 
-// After power-on the user is still holding the button; that same press must
-// not immediately turn the device back off.
-void test_wait_for_release_ignores_current_press() {
-    HoldDetector d(HOLD_MS);
-    d.waitForRelease();
-    TEST_ASSERT_FALSE(d.update(true, 0));
-    TEST_ASSERT_FALSE(d.update(true, 10000));
-    d.update(false, 10100);
-    d.update(true, 10200);
-    TEST_ASSERT_TRUE(d.update(true, 12200));
-}
-
 // Waking from sleep: the hold started at boot (time 0), not when the code
 // first checks the button.
 void test_begin_hold_counts_from_given_time() {
@@ -82,7 +70,6 @@ int main() {
     RUN_TEST(test_short_press_does_not_fire);
     RUN_TEST(test_release_resets_timer);
     RUN_TEST(test_fires_once_per_hold);
-    RUN_TEST(test_wait_for_release_ignores_current_press);
     RUN_TEST(test_begin_hold_counts_from_given_time);
     RUN_TEST(test_handles_millis_wraparound);
     return UNITY_END();

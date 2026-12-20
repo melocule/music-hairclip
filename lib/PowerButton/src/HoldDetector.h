@@ -3,7 +3,8 @@
 #include <stdint.h>
 
 // Detects a "long press": a button held down continuously for at least
-// `holdMs` milliseconds. Pure logic with no Arduino dependencies, so it can
+// `holdMs` milliseconds. Used at wake-up to check the button that woke the
+// chip is still held (OneButton handles long presses once the clip is on). Pure logic with no Arduino dependencies, so it can
 // be unit-tested on a computer (see test/test_hold_detector).
 //
 // Call update() often (e.g. every loop) with whether the button is pressed
@@ -13,11 +14,6 @@
 class HoldDetector {
 public:
     explicit HoldDetector(uint32_t holdMs) : holdMs_(holdMs) {}
-
-    // Treat the button as already held and already "used up": nothing fires
-    // until it has been released. Used right after power-on, when the user is
-    // still holding the button that turned the device on.
-    void waitForRelease() { state_ = State::WaitingForRelease; }
 
     bool update(bool pressed, uint32_t nowMs) {
         switch (state_) {
