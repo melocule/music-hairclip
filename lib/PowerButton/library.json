@@ -1,0 +1,7 @@
+{
+  "name": "PowerButton",
+  "version": "1.0.0",
+  "description": "Long-press detection for the hair clip's power buttons",
+  "frameworks": "*",
+  "platforms": "*"
+}

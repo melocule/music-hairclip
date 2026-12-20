@@ -10,9 +10,21 @@ A wearable hair clip built around a tiny ESP32-S3 display board.
 | 320 mAh LiPo battery | Plugs into the board's battery connector |
 | Hair clip attachment | Acrylic board, metal hair clip, charm |
 
+## Using it
+
+**Hold either button for 2 seconds** to turn the clip on or off. A short tap does nothing, so bumping the clip won't wake it.
+
+"Off" is the chip's deep sleep: the screen is powered down and the board draws very little from the battery while it waits for a button.
+
 ## Building
 
-This project uses [PlatformIO](https://platformio.org/). Open the folder in VS Code with the PlatformIO extension, pick an environment in [platformio.ini](platformio.ini), and upload to the board over USB-C.
+This project uses [PlatformIO](https://platformio.org/). Open the folder in VS Code with the PlatformIO extension and upload to the board over USB-C. The firmware lives in [examples/music-hairclip](examples/music-hairclip) and is the default environment in [platformio.ini](platformio.ini).
+
+Run the unit tests on your computer (no board needed):
+
+```bash
+pio test -e native
+```
 
 ## Credits
 
