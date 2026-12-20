@@ -163,7 +163,10 @@ static void handleUploadDone()
         server.send(400, "text/plain", "No image received. Send it as a form file field.");
         return;
     }
-    const char *err = coverShowAndSave(*screen, uploadBuf, uploadLen);
+    // Optional text fields sent alongside the cover (Shortcuts send UTF-8).
+    String title = server.arg("title"), artist = server.arg("artist");
+    Serial.printf("Upload: title \"%s\", artist \"%s\"\n", title.c_str(), artist.c_str());
+    const char *err = coverShowAndSave(*screen, uploadBuf, uploadLen, title, artist);
     if (err) {
         setEvent(String("Refused: ") + err);
         server.send(400, "text/plain", err);
