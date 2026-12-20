@@ -49,11 +49,12 @@ In the Shortcuts app, tap **+** to make a new Shortcut and name it, for example 
 5. **Get Contents of URL**, with the Dictionary Value. This downloads the cover.
 6. **Resize Image**: Contents of URL to width **170** and height **170**.
 7. **Convert Image**: Resized Image to **JPEG**. Tap the arrow to show more options: Quality about **70%**, **Preserve Metadata** off.
-8. **Get Contents of URL**: `http://hairclip.local/cover`. Tap the arrow to show more options:
+8. **Wait** 10 seconds. If your Shortcut turns the hotspot on itself, this gives the clip time to join it. The Spotify steps above already ran during part of that time.
+9. **Get Contents of URL**: `http://172.20.10.5/cover`, using the address shown in brackets on the clip's countdown screen. Tap **Show More**:
    - Method **POST**
    - Request Body **Form**
-   - **Add new field**, choose **File**, name it `cover`, and pick **Converted Image** as its value.
-9. **Show Result**, with Contents of URL. Shows `Cover updated`, or what went wrong.
+   - **Add new field**, choose type **File** (not Text), name it `cover`, and pick **Converted Image** as its value. If you change the type later, pick Converted Image again: changing the type can clear it.
+10. **Show Result**, with Contents of URL. Shows `Cover updated`, or what went wrong.
 
 Exact labels can differ slightly between iOS versions, but every action above is built into Shortcuts.
 
@@ -72,7 +73,8 @@ The first time, you may need to scroll the share sheet's app list or tap **Edit 
 | --- | --- |
 | "No Wi-Fi set up" | `secrets.h` is missing. See step 1. |
 | "No Wi-Fi found" | Is the network on? For the hotspot, turn on Maximize Compatibility and open the hotspot settings screen. |
-| Shortcut can't find `hairclip.local` | Use the IP address shown on the clip's screen instead, e.g. `http://172.20.10.2/cover`. On the hotspot it's usually the same each time. |
+| Shortcut times out | Use the IP address shown on the clip's screen, not `hairclip.local`. Over an iPhone hotspot the name often can't be looked up. |
+| Clip's top line says "No file" | The upload step must use Request Body **Form** with a field of type **File**. Text fields, and Request Body File, don't work. |
 | "Too big" | Check the Resize Image step is 170 × 170. |
 | "Progressive JPEG isn't supported" | Make sure the image goes through **Convert Image** to JPEG. |
 | Nothing happens | The 30 seconds may have run out. Tap the clip's button again. |
