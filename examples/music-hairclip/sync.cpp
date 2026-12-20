@@ -122,6 +122,7 @@ static void handleUploadChunk()
 
 static void handleUploadDone()
 {
+    Serial.printf("Upload: %u bytes%s\n", (unsigned)uploadLen, uploadTooBig ? " (too big)" : "");
     if (uploadTooBig) {
         server.send(413, "text/plain", "Too big. Resize the image to 170x170.");
         return;
@@ -132,9 +133,11 @@ static void handleUploadDone()
     }
     const char *err = coverShowAndSave(*screen, uploadBuf, uploadLen);
     if (err) {
+        Serial.printf("Upload refused: %s\n", err);
         server.send(400, "text/plain", err);
         return;
     }
+    Serial.println("Upload: cover updated");
     server.send(200, "text/plain", "Cover updated");
     coverReceived = true;  // syncLoop() turns Wi-Fi off after this reply
 }
@@ -179,6 +182,9 @@ void syncStart(TFT_eSPI &tft)
         return;
     }
     Serial.printf("Wi-Fi: connected to [%s], IP %s\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
+    // Start the 30 seconds now, not at the tap: joining a phone hotspot can
+    // take 10+ seconds, which shouldn't eat into the time to run the Shortcut.
+    window.open(millis());
     MDNS.begin(HOSTNAME);
     MDNS.addService("http", "tcp", 80);
     server.on("/", HTTP_GET, handleRoot);
@@ -205,6 +211,7 @@ void syncLoop(TFT_eSPI &tft)
         return;  // the new cover is already on screen
     }
     if (window.timedOut(millis())) {
+        Serial.println("Sync window ended with no cover");
         stopWifi();
         coverDrawSaved(tft);
         return;
