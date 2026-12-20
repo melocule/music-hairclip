@@ -105,6 +105,7 @@ static void handleUploadChunk()
 {
     HTTPUpload &up = server.upload();
     if (up.status == UPLOAD_FILE_START) {
+        Serial.println("Request: POST /cover, receiving...");
         uploadLen = 0;
         uploadTooBig = false;
         if (!uploadBuf) {
@@ -144,7 +145,14 @@ static void handleUploadDone()
 
 static void handleRoot()
 {
+    Serial.println("Request: GET /");
     server.send(200, "text/plain", "music-hairclip is ready for a cover");
+}
+
+static void handleNotFound()
+{
+    Serial.printf("Request: %s %s (unknown address)\n", server.method() == HTTP_POST ? "POST" : "GET", server.uri().c_str());
+    server.send(404, "text/plain", "Send the cover to /cover");
 }
 
 // ---- Public functions ------------------------------------------------------
@@ -182,6 +190,11 @@ void syncStart(TFT_eSPI &tft)
         return;
     }
     Serial.printf("Wi-Fi: connected to [%s], IP %s\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
+    // Wi-Fi normally naps between beacons to save power, which can make it slow
+    // to notice incoming requests. It's only on for 30 seconds, so keep it
+    // fully awake while it is.
+    WiFi.setSleep(false);
+
     // Start the 30 seconds now, not at the tap: joining a phone hotspot can
     // take 10+ seconds, which shouldn't eat into the time to run the Shortcut.
     window.open(millis());
@@ -189,6 +202,7 @@ void syncStart(TFT_eSPI &tft)
     MDNS.addService("http", "tcp", 80);
     server.on("/", HTTP_GET, handleRoot);
     server.on("/cover", HTTP_POST, handleUploadDone, handleUploadChunk);
+    server.onNotFound(handleNotFound);
     server.begin();
     serverRunning = true;
     coverReceived = false;
