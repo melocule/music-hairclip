@@ -45,6 +45,47 @@ static void drawStatus(TFT_eSPI &tft, const char *line1, const String &line2, ui
     }
 }
 
+#if HAVE_WIFI_NETWORKS
+// After a failed connection: scan, and show (and log over USB) whether each
+// network from secrets.h was seen, plus what else is nearby. Seen-but-failed
+// points at the password; not seen points at the hotspot being off, hidden
+// or on 5 GHz (which the ESP32 can't receive).
+static void showWhyNoWifi(TFT_eSPI &tft)
+{
+    int n = WiFi.scanNetworks();
+    Serial.printf("Wi-Fi: couldn't connect (status %d). %d networks visible:\n", WiFi.status(), n);
+    for (int i = 0; i < n; i++) {
+        Serial.printf("  ch %2d  %4d dBm  [%s]\n", WiFi.channel(i), WiFi.RSSI(i), WiFi.SSID(i).c_str());
+    }
+
+    tft.fillScreen(TFT_BLACK);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.setTextDatum(TL_DATUM);
+    int y = 4;
+    tft.drawString("No Wi-Fi connection", 4, y, 4);
+    y += 30;
+    for (const WifiNetwork &net : WIFI_NETWORKS) {
+        bool seen = false;
+        for (int i = 0; i < n; i++) {
+            if (WiFi.SSID(i) == net.ssid) {
+                seen = true;
+            }
+        }
+        String line = String(net.ssid) + (seen ? ": seen, wrong password?" : ": not seen");
+        Serial.println("  secrets.h " + line);
+        tft.drawString(line, 4, y, 2);
+        y += 18;
+    }
+    tft.drawString("Nearby:", 4, y, 2);
+    y += 18;
+    for (int i = 0; i < n && y < tft.height() - 16; i++) {
+        tft.drawString("  " + WiFi.SSID(i), 4, y, 2);
+        y += 16;
+    }
+    WiFi.scanDelete();
+}
+#endif
+
 static void stopWifi()
 {
     if (serverRunning) {
@@ -128,14 +169,16 @@ void syncStart(TFT_eSPI &tft)
     for (const WifiNetwork &n : WIFI_NETWORKS) {
         multi.addAP(n.ssid, n.password);
     }
+    Serial.println("Wi-Fi: connecting...");
     if (multi.run(CONNECT_TIMEOUT_MS) != WL_CONNECTED) {
-        drawStatus(tft, "No Wi-Fi found", "Is your network or hotspot on?", 0);
+        showWhyNoWifi(tft);
         stopWifi();
-        delay(3000);
+        delay(10000);  // time to read it
         window.close();
         coverDrawSaved(tft);
         return;
     }
+    Serial.printf("Wi-Fi: connected to [%s], IP %s\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
     MDNS.begin(HOSTNAME);
     MDNS.addService("http", "tcp", 80);
     server.on("/", HTTP_GET, handleRoot);
