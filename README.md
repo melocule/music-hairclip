@@ -12,14 +12,15 @@ A wearable hair clip built around a tiny ESP32-S3 display board.
 
 ## Using it
 
-| Button | Hold it to… |
+| Button | What it does |
 | --- | --- |
-| Top | Turn the clip on or off (hold 2 seconds). A short tap does nothing, so bumping the clip won't wake it. |
-| Bottom | Change the screen brightness. 0% to 100% takes 3 seconds; each hold goes the opposite way from the last. |
+| Top (BOOT) | Hold 2 seconds to turn the clip off. |
+| RST | Press to turn the clip on. |
+| Bottom | Hold to change the screen brightness. 0% to 100% takes 3 seconds; each hold goes the opposite way from the last. |
 
-The clip remembers its brightness while it's off. If the buttons are the wrong way round on your clip, swap the two `#define` lines near the top of [music-hairclip.ino](examples/music-hairclip/music-hairclip.ino).
+The clip remembers its brightness while it's off. The top button can't turn the clip on: it's the board's BOOT button, and holding it while the chip starts up puts it into firmware-update mode instead.
 
-"Off" is the chip's deep sleep: the screen is powered down and the board draws very little from the battery while it waits for a button.
+"Off" is the chip's deep sleep: the screen is powered down and the board draws very little from the battery until RST is pressed.
 
 ## Building
 

@@ -1,20 +1,23 @@
 // music-hairclip firmware.
 //
-// Top button:    hold 2 seconds to turn the clip on or off.
+// Top button:    hold 2 seconds to turn the clip off.
+// RST button:    press to turn the clip on.
 // Bottom button: hold to change brightness (0% to 100% takes 3 seconds).
 //                Each hold goes the opposite way from the last one.
 //
 // The board has no real power switch, so "off" means deep sleep: the screen
-// and its power rail are switched off and the chip draws only microamps,
-// waiting for the top button. A press wakes the chip, but it only turns on
-// if the button is still held after 2 seconds; a short tap (e.g. bumping the
-// clip) puts it straight back to sleep.
+// and its power rail are switched off and the chip draws only microamps.
+// Nothing wakes it from that sleep except RST, which restarts the chip.
+//
+// Why not wake with the top button? It's the BOOT button (GPIO 0). The chip
+// checks that pin as it starts up, and if it's held down it goes into
+// firmware-update mode instead of running this program. Waking from deep
+// sleep counts as starting up, so waking with BOOT left the screen dark.
 
 #include "Arduino.h"
 #include "TFT_eSPI.h" /* Please use the TFT library provided in the library. */
-#include "driver/rtc_io.h"
+#include <Preferences.h>
 #include "BrightnessRamp.h"
-#include "HoldDetector.h"
 #include "OneButton.h" /* https://github.com/mathertel/OneButton */
 #include "pin_config.h"
 
@@ -31,9 +34,10 @@ static const uint32_t POWER_HOLD_MS = 2000;
 static const uint32_t BRIGHTNESS_SWEEP_MS = 3000;  // 0% to 100%
 static const uint8_t BRIGHTNESS_MAX = 16;          // the backlight chip's top level
 
-// RTC_DATA_ATTR keeps this in memory that stays powered during deep sleep,
-// so the clip turns back on at the brightness you left it at.
-RTC_DATA_ATTR uint8_t savedBrightness = BRIGHTNESS_MAX;
+// Brightness is saved to flash at power-off, because RST (the only way to turn
+// back on) wipes all other memory. Saved once per power-off, not on every
+// change, so the flash isn't worn out by repeated writes.
+Preferences settings;
 
 TFT_eSPI tft = TFT_eSPI();
 // OneButton watches the power button while the clip is on and reports a long press.
@@ -110,45 +114,18 @@ static void powerOff()
     tft.writecommand(0x10);  // ST7789 "sleep in"
     digitalWrite(PIN_POWER_ON, LOW);
 
-    // Wake is "power button LOW", so sleeping while it's still held would
-    // wake the chip immediately. Wait for release first.
-    while (isPressed(PIN_POWER_BUTTON)) {
-        delay(10);
-    }
-    delay(50);  // let the button contacts settle
+    settings.putUChar("brightness", shownBrightness);
+    settings.end();
 
     // Keep the screen power and backlight pins driven low while asleep.
     gpio_hold_en((gpio_num_t)PIN_POWER_ON);
     gpio_hold_en((gpio_num_t)PIN_LCD_BL);
     gpio_deep_sleep_hold_en();
 
-    // Keep the power button pulled up during sleep so it reads HIGH until
-    // pressed, and wake when it goes LOW.
-    esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
-    rtc_gpio_pullup_en((gpio_num_t)PIN_POWER_BUTTON);
-    rtc_gpio_pulldown_dis((gpio_num_t)PIN_POWER_BUTTON);
-    esp_sleep_enable_ext1_wakeup(1ULL << PIN_POWER_BUTTON, ESP_EXT1_WAKEUP_ANY_LOW);
-
     Serial.flush();
-    esp_deep_sleep_start();  // never returns; waking restarts at setup()
-}
-
-// Called after a button woke the chip. Returns only if the button stays held
-// for POWER_HOLD_MS; otherwise goes back to sleep.
-static void requireHoldToPowerOn()
-{
-    HoldDetector wakeHold(POWER_HOLD_MS);
-    wakeHold.beginHold(0);  // the press started when the chip woke (millis 0)
-    while (true) {
-        bool pressed = isPressed(PIN_POWER_BUTTON);
-        if (wakeHold.update(pressed, millis())) {
-            return;  // held long enough: turn on
-        }
-        if (!wakeHold.isHolding()) {
-            powerOff();  // released too soon: back to sleep
-        }
-        delay(10);
-    }
+    // No wake-up source is set, so only RST (or reconnecting power) starts the
+    // chip again, from setup().
+    esp_deep_sleep_start();
 }
 
 static void initDisplay()
@@ -175,11 +152,12 @@ static void initDisplay()
     tft.drawString("music-hairclip", tft.width() / 2, tft.height() / 2, 4);
 
     pinMode(PIN_LCD_BL, OUTPUT);
-    // If it was turned off at 0%, come back at full so you can see it's on.
-    if (savedBrightness == 0) {
-        savedBrightness = BRIGHTNESS_MAX;
+    // Come back at the saved brightness. If it was turned off at 0%, come
+    // back at full so you can see it's on.
+    shownBrightness = settings.getUChar("brightness", BRIGHTNESS_MAX);
+    if (shownBrightness == 0 || shownBrightness > BRIGHTNESS_MAX) {
+        shownBrightness = BRIGHTNESS_MAX;
     }
-    shownBrightness = savedBrightness;
     setBrightness(shownBrightness);
 }
 
@@ -194,25 +172,12 @@ void setup()
     gpio_deep_sleep_hold_dis();
     gpio_hold_dis((gpio_num_t)PIN_POWER_ON);
     gpio_hold_dis((gpio_num_t)PIN_LCD_BL);
-    rtc_gpio_deinit((gpio_num_t)PIN_POWER_BUTTON);
     pinMode(PIN_POWER_BUTTON, INPUT_PULLUP);
     pinMode(PIN_BRIGHTNESS_BUTTON, INPUT_PULLUP);
 
-    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1) {
-        requireHoldToPowerOn();
-    }
-    // Otherwise this is a fresh start (battery connected, USB plugged in or
-    // reset pressed), so turn on straight away.
-
     Serial.println("Powered on");
+    settings.begin("hairclip");
     initDisplay();
-
-    // The button that turned us on is probably still held. Wait for it to be
-    // released before OneButton starts watching, or it would count this same
-    // press as a new long press and turn us straight back off.
-    while (isPressed(PIN_POWER_BUTTON)) {
-        delay(10);
-    }
 
     powerButton.setPressTicks(POWER_HOLD_MS);
     powerButton.attachLongPressStart(powerOff);
@@ -228,7 +193,6 @@ void loop()
     if (level != shownBrightness) {
         setBrightness(level);
         shownBrightness = level;
-        savedBrightness = level;
     }
 
     delay(10);
