@@ -19,6 +19,10 @@
 // on the network with mDNS, the same system AirPrint and AirPlay use).
 static const char *HOSTNAME = "hairclip";
 static const uint32_t CONNECT_TIMEOUT_MS = 10000;
+// An iPhone hotspot often isn't advertising yet when the clip first looks
+// (it wakes up when the Personal Hotspot screen is opened), so search a few
+// times before giving up.
+static const int CONNECT_ATTEMPTS = 3;
 
 static SyncWindow window(SYNC_WINDOW_MS);
 static WebServer server(80);
@@ -71,7 +75,9 @@ static void showWhyNoWifi(TFT_eSPI &tft)
                 seen = true;
             }
         }
-        String line = String(net.ssid) + (seen ? ": seen, wrong password?" : ": not seen");
+        // Seen now doesn't mean the password is wrong: the hotspot may only
+        // have come on after the clip's last search.
+        String line = String(net.ssid) + (seen ? ": seen now, tap again" : ": not seen");
         Serial.println("  secrets.h " + line);
         tft.drawString(line, 4, y, 2);
         y += 18;
@@ -105,7 +111,7 @@ static void handleUploadChunk()
 {
     HTTPUpload &up = server.upload();
     if (up.status == UPLOAD_FILE_START) {
-        Serial.println("Request: POST /cover, receiving...");
+        Serial.printf("Request: POST /cover (to %s), receiving...\n", server.hostHeader().c_str());
         uploadLen = 0;
         uploadTooBig = false;
         if (!uploadBuf) {
@@ -145,7 +151,7 @@ static void handleUploadDone()
 
 static void handleRoot()
 {
-    Serial.println("Request: GET /");
+    Serial.printf("Request: GET / (to %s)\n", server.hostHeader().c_str());
     server.send(200, "text/plain", "music-hairclip is ready for a cover");
 }
 
@@ -180,8 +186,15 @@ void syncStart(TFT_eSPI &tft)
     for (const WifiNetwork &n : WIFI_NETWORKS) {
         multi.addAP(n.ssid, n.password);
     }
-    Serial.println("Wi-Fi: connecting...");
-    if (multi.run(CONNECT_TIMEOUT_MS) != WL_CONNECTED) {
+    bool connected = false;
+    for (int attempt = 1; attempt <= CONNECT_ATTEMPTS && !connected; attempt++) {
+        Serial.printf("Wi-Fi: connecting (try %d of %d)...\n", attempt, CONNECT_ATTEMPTS);
+        if (attempt > 1) {
+            drawStatus(tft, "Sync", "Looking for Wi-Fi (try " + String(attempt) + " of " + String(CONNECT_ATTEMPTS) + ")", 0);
+        }
+        connected = multi.run(CONNECT_TIMEOUT_MS) == WL_CONNECTED;
+    }
+    if (!connected) {
         showWhyNoWifi(tft);
         stopWifi();
         delay(10000);  // time to read it
