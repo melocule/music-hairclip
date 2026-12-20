@@ -7,3 +7,7 @@
 // Each call makes that size the one used by the next drawString().
 void useTitleFont(TFT_eSPI &tft);  // 40 px, for headings and the countdown
 void useBodyFont(TFT_eSPI &tft);   // 26 px, for everything else
+
+// Draws text in the loaded font, in lowercase (the clip's style). Use this
+// instead of tft.drawString() for anything shown on screen.
+void drawText(TFT_eSPI &tft, const String &text, int x, int y);

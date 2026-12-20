@@ -81,7 +81,7 @@ static void drawPlaceholder(TFT_eSPI &tft)
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
     tft.setTextDatum(MC_DATUM);
     useTitleFont(tft);
-    tft.drawString("music-hairclip", tft.width() / 2, tft.height() / 2);
+    drawText(tft, "music-hairclip", tft.width() / 2, tft.height() / 2);
 }
 
 void coverDrawSaved(TFT_eSPI &tft)

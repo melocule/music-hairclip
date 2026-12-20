@@ -54,12 +54,12 @@ static void drawStatus(TFT_eSPI &tft, const char *line1, const String &line2, ui
     tft.setTextColor(TFT_WHITE, TFT_BLACK);
     tft.setTextDatum(MC_DATUM);
     useTitleFont(tft);
-    tft.drawString(line1, tft.width() / 2, 52);
+    drawText(tft, line1, tft.width() / 2, 52);
     useBodyFont(tft);
-    tft.drawString(line2, tft.width() / 2, 96);
+    drawText(tft, line2, tft.width() / 2, 96);
     if (secondsLeft > 0) {
         useTitleFont(tft);
-        tft.drawString(String(secondsLeft) + "s", tft.width() / 2, 138);
+        drawText(tft, String(secondsLeft) + "s", tft.width() / 2, 138);
     }
 }
 
@@ -81,7 +81,7 @@ static void showWhyNoWifi(TFT_eSPI &tft)
     tft.setTextDatum(TL_DATUM);
     int y = 2;
     useTitleFont(tft);
-    tft.drawString("No Wi-Fi connection", 4, y);
+    drawText(tft, "No Wi-Fi connection", 4, y);
     y += 40;
     useBodyFont(tft);
     for (const WifiNetwork &net : WIFI_NETWORKS) {
@@ -95,13 +95,13 @@ static void showWhyNoWifi(TFT_eSPI &tft)
         // have come on after the clip's last search.
         String line = String(net.ssid) + (seen ? ": seen now, tap again" : ": not seen");
         Serial.println("  secrets.h " + line);
-        tft.drawString(line, 4, y);
+        drawText(tft, line, 4, y);
         y += 24;
     }
-    tft.drawString("Nearby:", 4, y);
+    drawText(tft, "Nearby:", 4, y);
     y += 24;
     for (int i = 0; i < n && y < tft.height() - 22; i++) {
-        tft.drawString("   " + WiFi.SSID(i), 4, y);
+        drawText(tft, "   " + WiFi.SSID(i), 4, y);
         y += 22;
     }
     WiFi.scanDelete();
@@ -278,6 +278,6 @@ void syncLoop(TFT_eSPI &tft)
         drawStatus(tft, "Run your Shortcut", where, left);
         tft.setTextDatum(TC_DATUM);
         useBodyFont(tft);
-        tft.drawString(lastEvent, tft.width() / 2, 2);
+        drawText(tft, lastEvent, tft.width() / 2, 2);
     }
 }
