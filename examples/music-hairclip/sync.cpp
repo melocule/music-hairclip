@@ -28,6 +28,16 @@ static SyncWindow window(SYNC_WINDOW_MS);
 static WebServer server(80);
 static bool serverRunning = false;
 static uint32_t shownSecondsLeft = 0;
+// Latest thing that happened during the window, shown at the top of the
+// countdown screen so problems can be diagnosed without a computer.
+static String lastEvent;
+
+static void setEvent(const String &event)
+{
+    lastEvent = event;
+    shownSecondsLeft = 0;  // force the countdown screen to redraw
+    Serial.println(event);
+}
 
 // The upload arrives in chunks; they're collected here (in the board's
 // extra PSRAM memory) until the whole file is in.
@@ -111,7 +121,7 @@ static void handleUploadChunk()
 {
     HTTPUpload &up = server.upload();
     if (up.status == UPLOAD_FILE_START) {
-        Serial.printf("Request: POST /cover (to %s), receiving...\n", server.hostHeader().c_str());
+        setEvent("Receiving cover via " + server.hostHeader());
         uploadLen = 0;
         uploadTooBig = false;
         if (!uploadBuf) {
@@ -135,12 +145,13 @@ static void handleUploadDone()
         return;
     }
     if (uploadLen == 0) {
+        setEvent("Request had no image file");
         server.send(400, "text/plain", "No image received. Send it as a form file field.");
         return;
     }
     const char *err = coverShowAndSave(*screen, uploadBuf, uploadLen);
     if (err) {
-        Serial.printf("Upload refused: %s\n", err);
+        setEvent(String("Refused: ") + err);
         server.send(400, "text/plain", err);
         return;
     }
@@ -151,13 +162,13 @@ static void handleUploadDone()
 
 static void handleRoot()
 {
-    Serial.printf("Request: GET / (to %s)\n", server.hostHeader().c_str());
+    setEvent("GET / via " + server.hostHeader());
     server.send(200, "text/plain", "music-hairclip is ready for a cover");
 }
 
 static void handleNotFound()
 {
-    Serial.printf("Request: %s %s (unknown address)\n", server.method() == HTTP_POST ? "POST" : "GET", server.uri().c_str());
+    setEvent(String(server.method() == HTTP_POST ? "POST " : "GET ") + server.uri() + ": wrong address");
     server.send(404, "text/plain", "Send the cover to /cover");
 }
 
@@ -211,6 +222,7 @@ void syncStart(TFT_eSPI &tft)
     // Start the 30 seconds now, not at the tap: joining a phone hotspot can
     // take 10+ seconds, which shouldn't eat into the time to run the Shortcut.
     window.open(millis());
+    lastEvent = "Waiting for phone...";
     MDNS.begin(HOSTNAME);
     MDNS.addService("http", "tcp", 80);
     server.on("/", HTTP_GET, handleRoot);
@@ -248,5 +260,7 @@ void syncLoop(TFT_eSPI &tft)
         shownSecondsLeft = left;
         String where = String(HOSTNAME) + ".local  (" + WiFi.localIP().toString() + ")";
         drawStatus(tft, "Run your Shortcut", where, left);
+        tft.setTextDatum(TC_DATUM);
+        tft.drawString(lastEvent, tft.width() / 2, 4, 2);
     }
 }
