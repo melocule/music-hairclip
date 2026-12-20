@@ -56,3 +56,6 @@ build
 script
 # LilyGO upstream CI (not used by this project)
 .github/workflows
+
+# Wi-Fi passwords for the clip (see examples/music-hairclip/secrets.example.h)
+examples/music-hairclip/secrets.h

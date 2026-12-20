@@ -1,0 +1,7 @@
+{
+  "name": "ClipLogic",
+  "version": "1.0.0",
+  "description": "Hardware-independent logic for the hair clip (brightness ramp, sync window, JPEG checks)",
+  "frameworks": "*",
+  "platforms": "*"
+}

@@ -1,6 +1,8 @@
 // music-hairclip firmware.
 //
-// Top button:    hold 2 seconds to turn the clip off.
+// Top button:    tap to sync an album cover from your iPhone (Wi-Fi turns on
+//                for 30 seconds; see docs/iphone-shortcut.md).
+//                Hold 2 seconds to turn the clip off.
 // RST button:    press to turn the clip on.
 // Bottom button: hold to change brightness (0% to 100% takes 3 seconds).
 //                Each hold goes the opposite way from the last one.
@@ -20,6 +22,8 @@
 #include "BrightnessRamp.h"
 #include "OneButton.h" /* https://github.com/mathertel/OneButton */
 #include "pin_config.h"
+#include "cover.h"
+#include "sync.h"
 
 // The product has two screen variants; this init sequence supports both.
 #define LCD_MODULE_CMD_1
@@ -149,10 +153,7 @@ static void initDisplay()
     }
 #endif
     tft.setRotation(3);
-    tft.fillScreen(TFT_BLACK);
-    tft.setTextColor(TFT_WHITE, TFT_BLACK);
-    tft.setTextDatum(MC_DATUM);
-    tft.drawString("music-hairclip", tft.width() / 2, tft.height() / 2, 4);
+    coverDrawSaved(tft);  // the last album cover, or a placeholder
 
     pinMode(PIN_LCD_BL, OUTPUT);
     // Come back at the saved brightness. If it was turned off at 0%, come
@@ -180,10 +181,12 @@ void setup()
 
     Serial.println("Powered on");
     settings.begin("hairclip");
+    coverBegin();
     initDisplay();
 
     powerButton.setPressTicks(POWER_HOLD_MS);
     powerButton.attachLongPressStart(powerOff);
+    powerButton.attachClick([]() { syncStart(tft); });
 
     brightnessRamp = new BrightnessRamp(BRIGHTNESS_MAX, BRIGHTNESS_SWEEP_MS, shownBrightness);
 }
@@ -191,6 +194,7 @@ void setup()
 void loop()
 {
     powerButton.tick();
+    syncLoop(tft);
 
     uint8_t level = brightnessRamp->update(isPressed(PIN_BRIGHTNESS_BUTTON), millis());
     if (level != shownBrightness) {

@@ -14,7 +14,7 @@ A wearable hair clip built around a tiny ESP32-S3 display board.
 
 | Button | What it does |
 | --- | --- |
-| Top (BOOT) | Hold 2 seconds to turn the clip off. |
+| Top (BOOT) | **Tap** to sync the album cover from your iPhone (see below). **Hold 2 seconds** to turn the clip off. |
 | RST | Press to turn the clip on. |
 | Bottom | Hold to change the screen brightness. 0% to 100% takes 3 seconds; each hold goes the opposite way from the last. |
 
@@ -22,14 +22,28 @@ The clip remembers its brightness while it's off. The top button can't turn the 
 
 "Off" is the chip's deep sleep: the screen is powered down and the board draws very little from the battery until RST is pressed.
 
+## Album cover sync
+
+The screen shows the album cover of the song you're playing in Spotify. Tap the top button and the clip turns Wi-Fi on for 30 seconds; run an iPhone Shortcut in that time and it sends the cover over. Setup, including the Shortcut, is in [docs/iphone-shortcut.md](docs/iphone-shortcut.md).
+
+The cover is saved, so it's still there after turning the clip off and on.
+
 ## Building
 
 This project uses [PlatformIO](https://platformio.org/). Open the folder in VS Code with the PlatformIO extension and upload to the board over USB-C. The firmware lives in [examples/music-hairclip](examples/music-hairclip) and is the default environment in [platformio.ini](platformio.ini).
+
+Before uploading, copy [secrets.example.h](examples/music-hairclip/secrets.example.h) to `secrets.h` and fill in your Wi-Fi details (see the [setup guide](docs/iphone-shortcut.md#1-put-your-wi-fi-details-on-the-clip)).
 
 Run the unit tests on your computer (no board needed):
 
 ```bash
 pio test -e native
+```
+
+Run the tests that need the board plugged in over USB:
+
+```bash
+pio test -e music-hairclip
 ```
 
 ## Credits
