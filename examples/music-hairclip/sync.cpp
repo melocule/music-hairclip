@@ -145,7 +145,15 @@ static void handleUploadDone()
         return;
     }
     if (uploadLen == 0) {
-        setEvent("Request had no image file");
+        // Say what did arrive, e.g. the field was sent as text, not a file.
+        String got = "No file. ";
+        if (server.args() == 0) {
+            got += "Type: " + server.header("Content-Type").substring(0, 30);
+        }
+        for (int i = 0; i < server.args(); i++) {
+            got += server.argName(i) + "=" + String(server.arg(i).length()) + " chars ";
+        }
+        setEvent(got);
         server.send(400, "text/plain", "No image received. Send it as a form file field.");
         return;
     }
@@ -228,6 +236,8 @@ void syncStart(TFT_eSPI &tft)
     server.on("/", HTTP_GET, handleRoot);
     server.on("/cover", HTTP_POST, handleUploadDone, handleUploadChunk);
     server.onNotFound(handleNotFound);
+    const char *headers[] = {"Content-Type"};
+    server.collectHeaders(headers, 1);
     server.begin();
     serverRunning = true;
     coverReceived = false;
