@@ -24,8 +24,8 @@
 // Which physical button does what. PIN_BUTTON_1 (GPIO 0) is the one
 // labelled BOOT on the board; PIN_BUTTON_2 is GPIO 14. If they're the wrong
 // way round on your clip, swap these two lines.
-#define PIN_POWER_BUTTON      PIN_BUTTON_2
-#define PIN_BRIGHTNESS_BUTTON PIN_BUTTON_1
+#define PIN_POWER_BUTTON      PIN_BUTTON_1
+#define PIN_BRIGHTNESS_BUTTON PIN_BUTTON_2
 
 static const uint32_t POWER_HOLD_MS = 2000;
 static const uint32_t BRIGHTNESS_SWEEP_MS = 3000;  // 0% to 100%
