@@ -1,4 +1,4 @@
-# spotify-hairclip
+# music-hairclip
 
 A wearable hair clip built around a tiny ESP32-S3 display board.
 
